@@ -13,9 +13,22 @@ start a socket or include the bridge module.
 From the repository root:
 
 ```sh
-cargo build --manifest-path src-tauri/Cargo.toml
-./target/debug/whara
+# First launch builds a debug .app, signs it locally and opens the bundle.
+./scripts/run-debug-app.sh --rebuild
+
+# Next launches reuse the verified bundle; --rebuild recompiles sources.
+./scripts/run-debug-app.sh
 ```
+
+**Do not run `./target/debug/whara` directly for microphone or camera tests.**
+A bare Mach-O executable does not give macOS TCC a reliable app-bundle
+identity. Two recorded macOS crashes were explicit privacy aborts because
+`NSMicrophoneUsageDescription` was not recognized, even though it exists in
+the repository source. The runner verifies the bundled `Info.plist`, ad-hoc
+codesigns the complete .app with microphone/camera entitlements, and launches
+it via `open`. Both mic/camera prompts (and user consent) are still controlled
+by macOS; this script does **not** grant the permissions automatically.
+To package/verify without opening the UI, pass `--build-only`.
 
 If another WhaRa instance is running, close it normally first (WhaRa is
 single-instance). The development socket lives at:
@@ -108,5 +121,8 @@ the socket to a remote shell, port-forward or untrusted automation.
 
 - `cargo build --release` / `cargo tauri build` excludes `dev_bridge.rs`.
 - No Web Inspector is opened automatically, even in a debug build.
+- Debug audio/video testing uses a signed `.app`, not a bare executable.
+- The entitlements file allows macOS to *ask* for mic/camera consent; it does
+  not bypass user privacy settings or guarantee WhatsApp Web calling support.
 - Development-only CSS previews are not persisted and disappear when you reload.
 - Your existing release updater and WhatsApp Web networking are unaffected.

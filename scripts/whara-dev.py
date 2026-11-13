@@ -83,8 +83,8 @@ def send(payload: dict, socket_file: Path, timeout: float = 15.0) -> dict:
     except (FileNotFoundError, ConnectionRefusedError, TimeoutError) as exc:
         raise RuntimeError(
             f"Debug WhaRa bridge unavailable ({socket_file}). "
-            "Run: cargo build --manifest-path src-tauri/Cargo.toml && "
-            "./target/debug/whara"
+            "Run: ./scripts/run-debug-app.sh --rebuild "
+            "(macOS requires the signed .app bundle for microphone/camera access)"
         ) from exc
 
 

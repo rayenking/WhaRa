@@ -148,7 +148,9 @@ git clone https://github.com/rayenking/WhaRa.git
 cd WhaRa
 
 cargo install tauri-cli --version "^2" --locked
-cargo tauri dev --no-watch --config src-tauri/tauri.conf.json
+
+# Build and open the signed debug .app (instead of launching a bare executable).
+./scripts/run-debug-app.sh --rebuild
 ```
 
 To compile the native Rust executable:
@@ -174,15 +176,14 @@ WhatsApp Web owns its DOM and may change it over time, so compact layout changes
 Debug builds provide a **private local Unix-socket bridge** that lets contributors inspect DOM geometry, switch WhatsApp sidebar sections, test CSS, and hot-reload `whara-ui.js` from the terminal. The debug tool does not open DevTools automatically, and it is **excluded from release builds**.
 
 ```sh
-cargo build --manifest-path src-tauri/Cargo.toml
-./target/debug/whara
+./scripts/run-debug-app.sh --rebuild
 
 python3 scripts/whara-dev.py inspect
 python3 scripts/whara-dev.py nav Settings
 python3 scripts/whara-dev.py reload-ui
 ```
 
-Read the full command list and privacy precautions in [UI Development](docs/DEVELOPMENT.md). Never share real chat contents or session tokens from an active development account.
+Read the full command list and privacy precautions in [UI Development](docs/DEVELOPMENT.md). Use the signed debug `.app` for microphone/camera testing: launching `target/debug/whara` directly can cause macOS to abort when WhatsApp requests the mic. Never share real chat contents or session tokens from an active development account.
 
 ## How it works
 

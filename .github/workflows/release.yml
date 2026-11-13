@@ -101,6 +101,14 @@ jobs:
           test -f "$dmg"
           test -d "$app"
           codesign --verify --deep --strict "$app"
+          # macOS terminates apps that request microphone/camera access
+          # without Info.plist usage strings, and hardened runtime needs
+          # matching entitlements on the signed application.
+          plutil -extract NSMicrophoneUsageDescription raw "$app/Contents/Info.plist" >/dev/null
+          plutil -extract NSCameraUsageDescription raw "$app/Contents/Info.plist" >/dev/null
+          entitlements="$(codesign -d --entitlements - "$app" 2>/dev/null)"
+          printf '%s' "$entitlements" | grep -q 'com.apple.security.device.audio-input'
+          printf '%s' "$entitlements" | grep -q 'com.apple.security.device.camera'
           updater="$(find "target/$TARGET/release/bundle/macos" -maxdepth 1 -name '*.app.tar.gz' -print -quit)"
           test -n "$updater"
           test -s "$updater"
