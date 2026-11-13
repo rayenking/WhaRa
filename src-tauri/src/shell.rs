@@ -1,5 +1,6 @@
 //! Chat window creation plus the small preferences window.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use tauri::webview::NewWindowResponse;
 use tauri::AppHandle;
 use tauri::Manager as Registry;
@@ -11,6 +12,33 @@ pub const CHAT: &str = "chat";
 pub const PREFS: &str = "prefs";
 
 const WHATSAPP_HOME: &str = "https://web.whatsapp.com/";
+static NEXT_POPUP_ID: AtomicU64 = AtomicU64::new(1);
+
+/// Let WhatsApp open the call popup inside a related WKWebView. Also allow
+/// about:blank: WhatsApp can open a blank window and populate it from JS.
+fn whatsapp_popup_url(url: &tauri::Url) -> bool {
+    (url.scheme() == "https" && url.host_str() == Some("web.whatsapp.com"))
+        || (url.scheme() == "about" && url.path() == "blank")
+        || (url.scheme() == "blob"
+            && tauri::Url::parse(url.path()).is_ok_and(|origin| {
+                origin.scheme() == "https" && origin.host_str() == Some("web.whatsapp.com")
+            }))
+}
+
+/// Other HTTPS popups still belong in the user's ordinary browser, not in
+/// a privileged WhatsApp window. Non-web schemes must never launch anything.
+fn open_external_popup(url: &tauri::Url) {
+    if matches!(url.scheme(), "http" | "https") {
+        crate::refresh::open_page(url.as_str()).ok();
+    }
+}
+
+/// Ignore malformed page-provided dimensions, then enforce usable bounds.
+fn popup_dimension(requested: Option<f64>, fallback: f64, min: f64, max: f64) -> f64 {
+    requested
+        .filter(|value| value.is_finite())
+        .map_or(fallback, |value| value.clamp(min, max))
+}
 /// WhatsApp Web gates login on a recent engine and rejects the bare WKWebView
 /// user agent. The engine really is Safari, so the panel advertises the Safari
 /// release that ships with the running macOS.
@@ -94,17 +122,58 @@ pub fn mount_chat(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     // release that ships with the running macOS.
     builder = builder.user_agent(&browser_identity());
 
-    // WhatsApp asks for a pop-up in two situations that matter here: the
-    // "Open device settings" button in the notification help panel, and any
-    // auth or payment sheet. Tauri denies those by default, which is why the
-    // button looked dead. Send them to the real browser instead of dropping
-    // them on the floor.
-    builder = builder.on_new_window(|url, _features| match url.scheme() {
-        "http" | "https" => {
-            crate::refresh::open_page(url.as_str()).ok();
-            NewWindowResponse::Deny
+    // WhatsApp calls are a real window.open flow. Sending every HTTPS
+    // popup to Chrome previously broke "move call to separate window" and
+    // triggered WhatsApp's "Allow pop-ups" error. Create a Tauri child instead.
+    // window_features() reuses the opener's WKWebView configuration (including
+    // its process pool / website data store) and preserves window.opener.
+    // External sites still open in the user's regular browser.
+    let popup_app = app.clone();
+    builder = builder.on_new_window(move |url, features| {
+        if !whatsapp_popup_url(&url) {
+            open_external_popup(&url);
+            return NewWindowResponse::Deny;
         }
-        _ => NewWindowResponse::Deny,
+
+        let label = format!(
+            "whara-popup-{}",
+            NEXT_POPUP_ID.fetch_add(1, Ordering::Relaxed)
+        );
+        let blank = tauri::Url::parse("about:blank").expect("static blank URL");
+        // Preserve the WhatsApp opener's WebKit configuration while keeping
+        // requested popup size within a usable range on macOS.
+        let requested = features.size();
+        let width = popup_dimension(requested.map(|size| size.width), 680.0, 500.0, 1080.0);
+        let height = popup_dimension(requested.map(|size| size.height), 560.0, 430.0, 900.0);
+        let popup = WebviewWindowBuilder::new(&popup_app, &label, WebviewUrl::External(blank))
+            .title("WhaRa · Call")
+            .user_agent(&browser_identity())
+            .window_features(features)
+            .inner_size(width, height)
+            .min_inner_size(420.0, 360.0)
+            .center()
+            .on_document_title_changed(|window, title| {
+                if !title.is_empty() {
+                    window.set_title(&title).ok();
+                }
+            })
+            .on_navigation(|target| {
+                if whatsapp_popup_url(target) {
+                    true
+                } else {
+                    open_external_popup(target);
+                    false
+                }
+            })
+            .build();
+
+        match popup {
+            Ok(window) => NewWindowResponse::Create { window },
+            Err(err) => {
+                eprintln!("[whara] could not open WhatsApp popup: {err}");
+                NewWindowResponse::Deny
+            }
+        }
     });
 
     let panel = builder.build()?;
@@ -196,6 +265,47 @@ pub fn flip_privacy_blur(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn allows_whatsapp_popups_and_blank_opener_windows() {
+        for raw in [
+            "https://web.whatsapp.com/",
+            "https://web.whatsapp.com/call/?id=demo",
+            "about:blank",
+            "blob:https://web.whatsapp.com/dummy-uuid",
+        ] {
+            assert!(
+                whatsapp_popup_url(&tauri::Url::parse(raw).unwrap()),
+                "{raw}"
+            );
+        }
+    }
+
+    #[test]
+    fn clamps_popup_dimensions() {
+        assert_eq!(popup_dimension(None, 680.0, 500.0, 1080.0), 680.0);
+        assert_eq!(popup_dimension(Some(100.0), 680.0, 500.0, 1080.0), 500.0);
+        assert_eq!(popup_dimension(Some(4000.0), 680.0, 500.0, 1080.0), 1080.0);
+        assert_eq!(popup_dimension(Some(f64::NAN), 680.0, 500.0, 1080.0), 680.0);
+    }
+
+    #[test]
+    fn denies_external_or_spoofed_popup_origins() {
+        for raw in [
+            "https://google.com/",
+            "https://web.whatsapp.com.evil.example/call",
+            "http://web.whatsapp.com/call",
+            "https://call.whatsapp.com/",
+            "javascript:alert(1)",
+            "data:text/html,hello",
+            "about:config",
+        ] {
+            assert!(
+                !whatsapp_popup_url(&tauri::Url::parse(raw).unwrap()),
+                "{raw}"
+            );
+        }
+    }
 
     /// Safari's version tracks the OS, so the token must move with it.
     #[cfg(target_os = "macos")]
