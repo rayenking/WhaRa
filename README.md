@@ -65,7 +65,7 @@ WhaRa is an **independent third-party app**, not an official WhatsApp or Meta pr
 - Conversation bubbles and spacing are adjusted for narrow windows.
 - Sidebar access to **Add to list** and WhatsApp's media section.
 - Combined **Voice / Video** call dropdown, forwarding to the original WhatsApp actions.
-- WhatsApp's **pop-out call window** opens inside WhaRa using the same WebKit session instead of launching Chrome; other websites still open in the regular browser.
+- WhatsApp's **pop-out call window** uses WebKit's native related-window handler instead of launching Chrome; other websites still open in the regular browser. Call transfer depends on WhatsApp Web and WebKit compatibility.
 
 ### On your Mac
 
@@ -134,7 +134,7 @@ For a manual check, use **WhaRa Preferences → Check now**. If an update cannot
 - **macOS won't open the app:** follow [The first launch](#the-first-launch), then confirm the app was placed in `/Applications`.
 - **QR code or WhatsApp Web doesn't load:** check your connection, try re-opening WhaRa, and make sure your macOS version supports the current WhatsApp Web.
 - **The layout looks wrong:** resize the window to switch between compact and desktop views; WhatsApp may change its web interface independently, requiring UI compatibility fixes.
-- **Calling or pop-out doesn't work:** use a signed WhaRa `.app` (not a bare executable) and grant microphone/camera access if macOS asks. WhaRa opens WhatsApp call pop-ups in a separate app window using the original WebKit session. Actual call availability still depends on WhatsApp Web and WKWebView support.
+- **Calling or pop-out doesn't work:** use a signed WhaRa `.app` (not a bare executable) and grant microphone/camera access if macOS asks. WhaRa requests related call pop-ups through native WebKit, but the `Moving call here…` handoff is controlled by WhatsApp Web and may still depend on WKWebView support. Debug comparison: set `WHARA_CALL_POPUP_BACKEND=tauri` before launching WhaRa to restore the previous custom-window backend.
 - **No update popup:** v0.1.0 needs a manual upgrade first. Debug/development builds don't run the production installer. Use Preferences → Check now on a packaged v0.2.0+ build.
 - **Update download or signature check fails:** do not install files from untrusted mirrors. Retry later or download the official DMG from [Releases](https://github.com/rayenking/WhaRa/releases).
 

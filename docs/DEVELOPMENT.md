@@ -124,5 +124,10 @@ the socket to a remote shell, port-forward or untrusted automation.
 - Debug audio/video testing uses a signed `.app`, not a bare executable.
 - The entitlements file allows macOS to *ask* for mic/camera consent; it does
   not bypass user privacy settings or guarantee WhatsApp Web calling support.
+- Pop-out call windows default to WKWebView's **native** window-open handling.
+  For an A/B test of the earlier app-managed popup, completely quit WhaRa,
+  then use `open --env WHARA_CALL_POPUP_BACKEND=tauri target/debug/bundle/macos/WhaRa.app`
+  (or the signed preview bundle). Quit and reopen normally to restore native
+  mode. Only run call tests with the caller's consent.
 - Development-only CSS previews are not persisted and disappear when you reload.
 - Your existing release updater and WhatsApp Web networking are unaffected.

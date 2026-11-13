@@ -39,6 +39,22 @@ fn popup_dimension(requested: Option<f64>, fallback: f64, min: f64, max: f64) ->
         .filter(|value| value.is_finite())
         .map_or(fallback, |value| value.clamp(min, max))
 }
+/// Debugging toggle: native WKWebView is the default because the app-managed
+/// new-window path can create a valid window while still stalling WhatsApp's
+/// cross-window transfer. Keep the Tauri backend for A/B troubleshooting.
+fn call_popup_backend() -> &'static str {
+    let raw = std::env::var("WHARA_CALL_POPUP_BACKEND").ok();
+    popup_backend_choice(raw.as_deref())
+}
+
+fn popup_backend_choice(value: Option<&str>) -> &'static str {
+    if value == Some("tauri") {
+        "tauri"
+    } else {
+        "native"
+    }
+}
+
 /// WhatsApp Web gates login on a recent engine and rejects the bare WKWebView
 /// user agent. The engine really is Safari, so the panel advertises the Safari
 /// release that ships with the running macOS.
@@ -61,16 +77,21 @@ fn mac_os_major() -> u64 {
 /// the major plus three up to macOS 15, then equal from macOS 26 on, when both
 /// switched to year-based numbering.
 #[cfg(target_os = "macos")]
-fn safari_identity(mac_os_major: u64) -> String {
+fn safari_application_name(mac_os_major: u64) -> String {
     let safari = if mac_os_major >= 26 {
         mac_os_major
     } else {
         mac_os_major.max(11) + 3
     };
+    format!("Version/{safari}.0 Safari/605.1.15")
+}
 
+#[cfg(target_os = "macos")]
+fn safari_identity(mac_os_major: u64) -> String {
     format!(
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 \
-         (KHTML, like Gecko) Version/{safari}.0 Safari/605.1.15"
+         (KHTML, like Gecko) {}",
+        safari_application_name(mac_os_major)
     )
 }
 
@@ -122,17 +143,41 @@ pub fn mount_chat(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     // release that ships with the running macOS.
     builder = builder.user_agent(&browser_identity());
 
-    // WhatsApp calls are a real window.open flow. Sending every HTTPS
-    // popup to Chrome previously broke "move call to separate window" and
-    // triggered WhatsApp's "Allow pop-ups" error. Create a Tauri child instead.
-    // window_features() reuses the opener's WKWebView configuration (including
-    // its process pool / website data store) and preserves window.opener.
-    // External sites still open in the user's regular browser.
+    // WhatsApp calls use window.open. Sending HTTPS popups to Chrome broke
+    // call transfer, and the custom Tauri child could stall on "Moving call
+    // here…". Let related WhatsApp popups use WebKit's native implementation
+    // by default, including the original opener configuration. Keep the old
+    // Tauri path selectable for diagnostics. External links still use Chrome.
     let popup_app = app.clone();
     builder = builder.on_new_window(move |url, features| {
         if !whatsapp_popup_url(&url) {
             open_external_popup(&url);
             return NewWindowResponse::Deny;
+        }
+
+        // Prefer WebKit's own popup creation, which keeps the native opener
+        // relationship from window.open without passing through a separately
+        // constructed Tauri WebviewWindow. WhatsApp's "Moving call here…"
+        // handoff depends on browser-level cross-window communication.
+        // WHARA_CALL_POPUP_BACKEND=tauri retains the old path for comparison.
+        if call_popup_backend() == "native" {
+            // Wry's built-in popup uses a new WKWebView. Unlike the Tauri
+            // WebviewWindow branch, it does not apply our customUserAgent.
+            // WhatsApp rejects bare WKWebView user agents, so supply the
+            // Safari suffix on the popup's related configuration *before*
+            // native WebKit constructs its view. The opener's own custom
+            // user agent remains unchanged.
+            #[cfg(target_os = "macos")]
+            unsafe {
+                use objc2_foundation::NSString;
+                let suffix = safari_application_name(mac_os_major());
+                features
+                    .opener()
+                    .target_configuration
+                    .setApplicationNameForUserAgent(Some(&NSString::from_str(&suffix)));
+            }
+            eprintln!("[whara] opening related WhatsApp popup via native WebKit");
+            return NewWindowResponse::Allow;
         }
 
         let label = format!(
@@ -279,6 +324,21 @@ mod tests {
                 "{raw}"
             );
         }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn related_native_webkit_popup_gets_safari_user_agent_suffix() {
+        assert_eq!(safari_application_name(26), "Version/26.0 Safari/605.1.15");
+        assert_eq!(safari_application_name(15), "Version/18.0 Safari/605.1.15");
+    }
+
+    #[test]
+    fn native_webkit_is_default_popup_backend() {
+        assert_eq!(popup_backend_choice(None), "native");
+        assert_eq!(popup_backend_choice(Some("native")), "native");
+        assert_eq!(popup_backend_choice(Some("invalid")), "native");
+        assert_eq!(popup_backend_choice(Some("tauri")), "tauri");
     }
 
     #[test]
