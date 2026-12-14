@@ -30,6 +30,49 @@ it via `open`. Both mic/camera prompts (and user consent) are still controlled
 by macOS; this script does **not** grant the permissions automatically.
 To package/verify without opening the UI, pass `--build-only`.
 
+### Avoid repeated macOS Keychain authorization prompts
+
+macOS remembers an application's **code-signing requirement**, not just its
+window title. A development app signed with `codesign --sign -` is ad-hoc
+signed. Its code hash changes every time the native executable is rebuilt,
+so Keychain may ask again even if you previously chose **Always Allow**.
+This was confirmed in the local securityd logs (multiple debug hashes and
+bundle paths). Apple documents the same behavior in TN3127.
+
+**For all CSS, injected UI and theme changes: do not rebuild or restart.**
+Use the existing private Dev Bridge instead:
+
+```sh
+python3 scripts/whara-dev.py reload-theme
+python3 scripts/whara-dev.py reload-ui
+```
+
+These commands reload only WhaRa injection and preserve the running WhatsApp
+Web session. Use one or the other depending on which file you edited.
+
+**For native Rust changes:** set up a *persistent local code-signing identity*
+once using Keychain Access → Certificate Assistant → Create a Certificate,
+select a unique name (e.g. `WhaRa Local Dev`) and certificate type **Code
+Signing**. This is a local development certificate, not a notarized release
+identity. Inspect available identities using `security find-identity -v -p
+codesigning`, then opt into signing with it:
+
+```sh
+WHARA_DEV_SIGN_IDENTITY="WhaRa Local Dev" ./scripts/run-debug-app.sh --rebuild
+```
+
+On first use, macOS may ask permission for `codesign` to use the certificate
+private key, and Keychain may ask once to trust the WhaRa app's new signature.
+Review those requests and choose **Always Allow** only when the names and
+purposes match. Future rebuilds signed with that **same identity** should keep
+a stable app identity. Do not use ad-hoc signing again for that account. Do not
+reset the user's WhatsApp data or modify existing Keychain item access rules.
+
+The launcher intentionally does **not** create trust anchors, unlock the
+login Keychain, change Keychain ACLs or bypass authorization prompts on your
+behalf. No valid signing identity was found on this Mac during investigation,
+so ad-hoc signing remains the fallback until the one-time setup is completed.
+
 If another WhaRa instance is running, close it normally first (WhaRa is
 single-instance). The development socket lives at:
 
@@ -81,13 +124,22 @@ python3 scripts/whara-dev.py clear-css
 # Destroys the old injected WhaRa controls/styles and starts the new script,
 # while leaving WhatsApp Web, its React nodes and account session in place.
 python3 scripts/whara-dev.py reload-ui
+
+# Theme Studio iteration: reload theme CSS engine and preset definitions
+# while preserving the logged-in WhatsApp session.
+python3 scripts/whara-dev.py reload-theme
+
+# Inspect the local preferences window (no remote WhatsApp IPC).
+python3 scripts/whara-dev.py open-prefs
+python3 scripts/whara-dev.py prefs-eval 'document.querySelectorAll(".theme-preset").length'
 ```
 
 `eval` accepts a **single synchronous JavaScript expression**. The `run`
 subcommand accepts JavaScript statements (with explicit `return` for output).
 The bridge inserts the code directly through native WKWebView's JavaScript
 execution API rather than using JS `eval()`/`new Function()`, which WhatsApp
-blocks via Content Security Policy.
+blocks via Content Security Policy. `prefs-eval` and `prefs-run` target only
+the local Preferences window and never the remote WhatsApp origin.
 
 Example `/tmp/inspect-whara.js`:
 
@@ -100,6 +152,76 @@ return {
   viewportWidth: innerWidth
 };
 ```
+
+## Notifications and the Rynamic bridge
+
+WhatsApp Web's `Notification` and service-worker `showNotification` calls are
+replaced in `whara-inject.js` and posted by `notify.rs`:
+
+- Signed `.app` builds post through `UNUserNotificationCenter` (sender photo
+  attachment, tag replacement, click opens the chat). Plain `cargo run` falls
+  back to the Tauri plugin, which posts as Terminal.
+- The host log `~/Library/Logs/WhaRa/debug.log` shows
+  `notification authorization granted: …`. An ad-hoc signed debug build gets a
+  new code identity on each rebuild, and macOS may then deny notifications;
+  sign with a stable identity (`WHARA_DEV_SIGN_IDENTITY`) to keep the grant.
+
+With **Preferences → Notifications → Rynamic**, `rynamic.rs` connects to
+`~/Library/Application Support/Rynamic/bridge.sock` (only when owned by the
+current user) and speaks protocol v1 from `docs/RYNAMIC_HANDOFF_PROMPT.md`:
+`hello`, `notification`, `retract`, `unread`, `call` out; `action` (`open`,
+`reply`, `dismiss`, `answer`, `decline`, `hangup`, `mute`, `unmute`) in, each
+answered with a `result`. While Rynamic is unreachable,
+notifications go to macOS as usual.
+
+Calls: the page watches `WAWebCallCollection.activeCall` and reports
+`call` events (`incoming`, `ongoing`, `ended`). `answer` and `decline` go
+through WhatsApp's own notification action bus (`accept_call` /
+`decline_call`) and succeed only once the call has left the ringing state;
+`hangup`, `mute` and `unmute` use the VoIP stack calls behind the call panel
+buttons. While Rynamic is connected, WhatsApp's incoming-call banner is not
+forwarded, since the call pill replaces it.
+
+Replies use WhatsApp's own notification quick reply (the banner object that
+registers with `WAWebSwNotificationBannerRegistry`), so they go to exactly
+the chat the notification came from. For other notifications WhaRa opens the chat and only
+types the reply when the open chat's title matches and its composer is empty.
+
+Test without Rynamic (quit Rynamic first; the mock refuses a live socket):
+
+```sh
+python3 scripts/rynamic-mock.py                    # prints events, no message text
+python3 scripts/rynamic-mock.py --on-notify open   # answer each notification with "open"
+```
+
+Do not use `--on-notify reply` with a real account unless you mean to send
+that reply.
+
+## README screenshots
+
+The screenshots in `docs/screenshots/` are taken from the real debug app.
+`scripts/demo-screenshot.js` edits the live page in place, as you would in Web
+Inspector: WhatsApp's own elements stay, and only text nodes (names, messages,
+times, counts) and avatar `<img>` sources (cartoon pictures) change. A
+MutationObserver re-applies the edits when WhatsApp re-renders. Nothing is
+sent or saved; reloading the page restores the real UI.
+
+```bash
+S=$(mktemp -d)
+{ cat scripts/demo-screenshot.js; echo 'return __wharaDemo.list();'; } > "$S/list.js"
+{ cat scripts/demo-screenshot.js; echo 'return __wharaDemo.conversation();'; } > "$S/conv.js"
+{ cat scripts/demo-screenshot.js; echo 'return __wharaDemo.verify();'; } > "$S/verify.js"
+
+python3 scripts/whara-dev.py size 470 740
+python3 scripts/whara-dev.py run "$S/list.js"     # chat list
+python3 scripts/whara-dev.py run "$S/verify.js"   # must report "clean": true
+```
+
+For the conversation shot, open a chat **without unread messages** (opening
+one marks it read) that has text messages in both directions, then run
+`conv.js` and `verify.js` again. Capture only while `verify` reports
+`"clean": true`; it lists leftovers by location and length only, never their
+text. The WhaRa window must be on screen for `screencapture -o -l <window-id>`.
 
 ## Privacy and security
 

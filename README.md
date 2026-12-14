@@ -33,6 +33,7 @@ WhatsApp Web works in a browser, but you may want a dedicated window that feels 
 - **Real WhatsApp Web.** WhaRa opens [web.whatsapp.com](https://web.whatsapp.com/) directly. WhatsApp handles QR login, messages, groups, media, and supported calls.
 - **Not an unofficial WhatsApp client.** No alternative messaging library, reverse-engineered WhatsApp protocol, or separate backend. WhaRa only injects UI enhancements and connects macOS features.
 - **Compact when you need it.** A Telegram-inspired single-pane layout helps the chat list and conversation fit into a smaller window.
+- **Theme Studio.** Six reversible looks including Sakura Bloom, Anime Night and Cyber Neon, plus 13 independent color controls, chat wallpaper patterns, bubble corners, typography scale and icon treatments.
 - **A proper Mac window.** Menu-bar controls, unread counts, notifications, global shortcut, window restoration, and launch at login.
 - **Small and open source.** Rust + Tauri 2 + the system WKWebView, not a bundled Electron/Chromium runtime.
 
@@ -42,10 +43,10 @@ WhaRa is an **independent third-party app**, not an official WhatsApp or Meta pr
 
 | Compact chat list | Compact conversation |
 | :---: | :---: |
-| <img src="docs/screenshots/compact-chat-list-demo.png" alt="WhaRa compact chat list with fictional demo contacts" width="320" /> | <img src="docs/screenshots/compact-stella-demo.png" alt="WhaRa compact conversation with synthetic Stella (You) messages" width="320" /> |
+| <img src="docs/screenshots/compact-chat-list-demo.png" alt="WhaRa compact chat list with fictional demo contacts and cartoon avatars" width="320" /> | <img src="docs/screenshots/compact-stella-demo.png" alt="WhaRa compact conversation with fictional demo messages" width="320" /> |
 | Chat previews, filters, and sidebar | One chat at a time, with familiar WhatsApp actions |
 
-<p align="center"><sub>Shown at approximately 470 × 740. <strong>Both screenshots use synthetic demo names, avatars, messages, timestamps, and unread counts.</strong> No personal conversations or contacts were included.</sub></p>
+<p align="center"><sub>Real WhaRa screenshots at 470 × 740. <strong>Every name, message, time, unread count, and avatar was replaced in the page before capture</strong> (cartoon avatars, fictional chats) with <a href="scripts/demo-screenshot.js"><code>scripts/demo-screenshot.js</code></a>. No personal conversations or contacts are shown.</sub></p>
 
 ## Features
 
@@ -67,11 +68,22 @@ WhaRa is an **independent third-party app**, not an official WhatsApp or Meta pr
 - Combined **Voice / Video** call dropdown, forwarding to the original WhatsApp actions.
 - WhatsApp's **pop-out call window** uses WebKit's native related-window handler instead of launching Chrome; other websites still open in the regular browser. Call transfer depends on WhatsApp Web and WebKit compatibility.
 
+### Appearance & Theme Studio
+
+- Choose **Original WhatsApp**, **Sakura Bloom**, **Anime Night**, **Cyber Neon**, **Matcha Garden**, or **Peach Dream** in WhaRa Preferences.
+- Customize **13 colors** for outgoing/incoming chat bubbles, chat background, list, sidebar, header, typing area, text, action icons, stickers' frames, borders and accent.
+- Adjust bubble roundness, message/input text size, original/soft/glow icon treatment and a CSS-only wallpaper (petals, stars, grid, gradient or plain).
+- Switch presets while WhaRa is open; changes are saved in the local app preferences and re-applied when WhatsApp Web reloads.
+- **Restore Original** fully removes WhaRa's theme style, leaving WhatsApp's own colors intact. No unofficial sticker packs, remote artwork, chat-content scraping or replaced WhatsApp button handlers.
+
+[Theme Studio guide](docs/THEMES.md)
+
 ### On your Mac
 
 - Native macOS WKWebView app; no Electron.
 - Menu-bar icon with unread counter and quick actions.
-- macOS notifications.
+- macOS notifications with the sender photo; clicking one opens that chat, and a newer message from the same chat replaces the older banner.
+- Optional: send notifications to [Rynamic](https://github.com/rayenking/rynamic) instead (**Preferences → Notifications**), with open, dismiss and quick reply from the island, plus a call pill to answer, decline, mute and end WhatsApp calls. Falls back to macOS banners whenever Rynamic is not running.
 - Optional privacy veil that blurs chats when the window is unfocused; default shortcut: **⌘ Shift B**.
 - Native WebView zoom (0.6×–2×), without CSS zoom hacks that disrupt virtualized lists.
 - Open at login, remember window geometry, and keep running in the menu bar after closing the chat window.
@@ -203,12 +215,12 @@ WhaRa does **not** log in through an unofficial WhatsApp API or proxy messages t
 ### Project layout
 
 ```text
-prefs/                         Preferences + Update / Later window
+prefs/                         Preferences, theme presets + Update / Later window
 src-tauri/src/                 Native Rust shell, tray, updater, settings
-src-tauri/resources/           JavaScript injected into WhatsApp Web
+src-tauri/resources/           JavaScript injected into WhatsApp Web (UI + Theme Engine)
 src-tauri/capabilities/        Tauri command permissions
 src-tauri/icons/               App and menu-bar icons
-docs/screenshots/              Synthetic, privacy-safe screenshots
+docs/screenshots/              Privacy-safe screenshots (real app, demo content)
 scripts/                       Build helpers and updater-manifest tests
 .github/workflows/             CI and macOS release builds
 ```
@@ -223,7 +235,7 @@ Update the version in both `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json
 
 ## Privacy, scope & limitations
 
-- The screenshots above are **entirely synthetic** and do not show real contacts or messages.
+- The screenshots above come from the real app, but all visible names, messages, and avatars were swapped for fictional demo content before capture; they do not show real contacts or messages.
 - WhatsApp Web is a third-party website; messages, login, and session behavior remain subject to WhatsApp's service and policies.
 - WhaRa changes the web UI and integrates macOS features; it does not replace the WhatsApp protocol.
 - UI selectors, media views, and responsive layout may need maintenance when WhatsApp updates its website.
