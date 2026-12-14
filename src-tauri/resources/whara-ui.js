@@ -324,6 +324,166 @@
       border-inline: 0 !important;
       box-shadow: none !important;
     }
+    /* Pasting or attaching media opens WhatsApp's media editor in the
+       fullscreen drawer's middle column, which in a compact window is only
+       the right half beside the still-visible chat. Give the editor the
+       whole content area, like the native single-column layout. */
+    html.whara-compact-chat #app [data-testid="drawer-middle"]:has([data-testid]):not(:has([data-testid="empty-state-drawer"])) {
+      position: fixed !important;
+      inset-block: 0 !important;
+      left: var(--whara-content-left, 64px) !important;
+      right: 0 !important;
+      flex: 0 0 auto !important;
+      width: calc(100vw - var(--whara-content-left, 64px)) !important;
+      min-width: 0 !important;
+      max-width: calc(100vw - var(--whara-content-left, 64px)) !important;
+      height: 100vh !important;
+      overflow: hidden !important;
+    }
+    html.whara-compact-chat #app [data-testid="drawer-middle"]:has([data-testid]):not(:has([data-testid="empty-state-drawer"])) > * {
+      width: 100% !important;
+      min-width: 0 !important;
+      max-width: 100% !important;
+    }
+    /* Editor header in a narrow window: Close/Undo/Redo and Copy/Download
+       share the first row, and the ten tools fill one evenly spaced row
+       below (natively they need 442px and spill past a 470px window). */
+    html.whara-compact #app :has(> [data-testid="media-editor-header-tools"]) {
+      flex-wrap: wrap !important;
+      align-items: center !important;
+      row-gap: 6px !important;
+    }
+    html.whara-compact #app :has(> [data-testid="media-editor-header-tools"]) > :last-child {
+      order: 1 !important;
+      margin-inline-start: auto !important;
+    }
+    html.whara-compact #app [data-testid="media-editor-header-tools"] {
+      order: 2 !important;
+      flex: 1 0 100% !important;
+      min-width: 0 !important;
+    }
+    html.whara-compact #app [data-testid="media-editor-header-tools"] > div {
+      flex: 1 1 auto !important;
+      flex-wrap: nowrap !important;
+      justify-content: space-between !important;
+      gap: 0 !important;
+      min-width: 0 !important;
+      max-width: 100% !important;
+    }
+    html.whara-compact #app [data-testid="media-editor-header-tools"] > div > * {
+      flex: 0 1 36px !important;
+      min-width: 0 !important;
+      margin-inline: 0 !important;
+    }
+    html.whara-compact #app [data-testid="media-editor-header-tools"] > div > * :is(button, [role="button"]) {
+      width: 36px !important;
+      min-width: 0 !important;
+    }
+    /* Media-editor Emoji/Sticker pickers: placed and scaled by
+       placeEditorPickers(). Scaling keeps WhatsApp's own grid. */
+    [data-whara-picker] {
+      transform-origin: 0 0 !important;
+      z-index: 1200 !important;
+    }
+    /* The editor's 60px Send button is sized for a desktop column; in a
+       470px window 48px matches the thumbnails and scheduled-send icon. */
+    html.whara-compact #app [data-testid="drawer-middle"] [role="button"][aria-label^="Send"] {
+      width: 48px !important;
+      height: 48px !important;
+      min-width: 0 !important;
+    }
+    html.whara-compact #app [data-testid="drawer-middle"] [role="button"][aria-label^="Send"] svg {
+      width: 24px !important;
+      height: 24px !important;
+    }
+    /* Caption: span the editor width (natively centred and only ~200px). */
+    html.whara-compact #app [data-testid="drawer-middle"]
+      div:has(> div > div > [data-testid="media-caption-input-container"]) {
+      flex: 1 1 auto !important;
+      box-sizing: border-box !important;
+      width: 100% !important;
+      max-width: none !important;
+      margin-inline: 0 !important; /* native: 80px each side */
+      padding-inline: 16px !important;
+      gap: 8px !important;
+    }
+    html.whara-compact #app [data-testid="drawer-middle"]
+      div:has(> div > [data-testid="media-caption-input-container"]) {
+      flex: 1 1 auto !important;
+      width: auto !important;
+      min-width: 0 !important;
+    }
+    html.whara-compact #app [data-testid="drawer-middle"]
+      div:has(> [data-testid="media-caption-input-container"]),
+    html.whara-compact #app [data-testid="media-caption-input-container"] {
+      flex: 1 1 auto !important;
+      width: auto !important;
+      min-width: 0 !important;
+    }
+    /* Footer: thumbnails start at the left edge, Schedule and Send sit
+       together at the right (natively the thumbnails float mid-row). */
+    html.whara-compact #app [data-testid="drawer-middle"]
+      div:has(> div > span > div > [role="button"][aria-label^="Send"]) > div:first-child {
+      justify-content: flex-start !important;
+      margin-inline: 0 !important;
+    }
+    html.whara-compact #app [data-testid="drawer-middle"]
+      div:has(> span > div > [role="button"][aria-label^="Send"]),
+    html.whara-compact #app [data-testid="drawer-middle"]
+      div:has(> span > div > [role="button"][aria-label^="Send"]) :is(span, div):has(> [role="button"][aria-label^="Send"]),
+    html.whara-compact #app [data-testid="drawer-middle"]
+      span:has(> div > [role="button"][aria-label^="Send"]) {
+      width: auto !important;
+      height: auto !important;
+    }
+    /* Photo/video viewer: its top bar holds the sender info plus eleven
+       40px actions (520px), so in a compact window the actions spill off
+       the left edge and the sender info collapses to 0px. Lay it out as a
+       wrapping row: sender and actions share one row when there is room,
+       and the actions drop to their own evenly spaced row when there isn't. */
+    html.whara-compact [data-testid="media-viewer-modal"] > :first-child {
+      flex-direction: row !important; /* natively row-reverse */
+      flex-wrap: wrap !important;
+      align-items: center !important;
+      height: auto !important;
+      min-height: 60px !important;
+      row-gap: 2px !important;
+      padding-block: 4px !important;
+    }
+    html.whara-compact [data-testid="media-viewer-modal"] > :first-child > :first-child {
+      order: 0 !important;
+      flex: 1 1 200px !important;
+      min-width: 0 !important;
+      margin: 0 !important;
+      padding-inline: 12px 8px !important;
+      box-sizing: border-box !important;
+    }
+    html.whara-compact [data-testid="media-viewer-modal"] > :first-child > :nth-child(2) {
+      order: 1 !important;
+      flex: 0 1 auto !important;
+      min-width: 0 !important;
+      margin: 0 0 0 auto !important;
+    }
+    html.whara-compact [data-testid="media-viewer-modal"] > :first-child > :nth-child(2) > div {
+      gap: 2px !important;
+      padding-inline: 8px !important;
+      min-width: 0 !important;
+    }
+    @media (max-width: 679px) {
+      html.whara-compact [data-testid="media-viewer-modal"] > :first-child > :nth-child(2) {
+        flex: 1 0 100% !important;
+      }
+      html.whara-compact [data-testid="media-viewer-modal"] > :first-child > :nth-child(2) > div {
+        justify-content: space-between !important;
+        gap: 0 !important;
+      }
+    }
+    html.whara-compact:has([data-testid="media-viewer-modal"]) #whara-back {
+      display: none !important;
+    }
+    html.whara-compact-chat:has(#app [data-testid="drawer-middle"] [data-testid="media-editor-canvas"]) #whara-back {
+      display: none !important;
+    }
     /* The Profile drawer (and its business-profile editor) assumes a wide
        desktop column: the drawer has min-width 440px and the editor body is
        width 440px + 100px padding on each side, so in a compact window the
@@ -376,7 +536,7 @@
       z-index: 1600 !important;
     }
     html.whara-compact-chat #app #main header {
-      padding-inline-start: 49px !important;
+      padding-inline-start: 56px !important;
       min-width: 0 !important;
     }
     /* Retain the original WhatsApp header layout and contact styling.
@@ -405,7 +565,7 @@
     html.whara-compact-chat #main header:has(button[aria-label="Group info"]) {
       min-height: 58px !important;
       height: 58px !important;
-      padding-inline-start: 49px !important;
+      padding-inline-start: 56px !important;
       padding-inline-end: 12px !important;
     }
     html.whara-compact-chat #main header:has(button[aria-label="Group info"])
@@ -568,8 +728,61 @@
     const root = document.documentElement;
     root.classList.remove("whara-compact", "whara-compact-chat", "whara-compact-list", "whara-compact-info");
     root.style.removeProperty("--whara-content-left");
+    placeEditorPickers(null);
     document.querySelector('[data-whara-photo-viewer]')?.removeAttribute('data-whara-photo-viewer');
     backButton?.remove();
+  }
+
+  // Back must really close the conversation (like pressing Escape), so a
+  // wider window afterwards shows the empty state instead of the old chat.
+  function closeActiveChat() {
+    try {
+      const cmd = window.require?.("WAWebCmd")?.Cmd;
+      if (typeof cmd?.closeActiveChat === "function") {
+        cmd.closeActiveChat();
+        return;
+      }
+    } catch (_) { /* fall back to WhatsApp's own Escape handling */ }
+    document.dispatchEvent(new KeyboardEvent("keydown", {
+      key: "Escape", code: "Escape", keyCode: 27, bubbles: true, cancelable: true,
+    }));
+  }
+
+  // The media editor's Emoji (573px, fixed 12 columns) and Sticker (410px)
+  // pickers are popups anchored for the desktop layout, so in a compact
+  // window they open off-screen or over the rail. Move each popup into the
+  // content area and scale it to fit; nothing React-owned is replaced.
+  function placeEditorPickers(contentLeft) {
+    const editorOpen = contentLeft !== null &&
+      document.querySelector('#app [data-testid="media-editor-canvas"]');
+    const seen = new Set();
+    if (editorOpen) {
+      const inputs = document.querySelectorAll(
+        '#app [aria-label="Search emoji"], #app [aria-label^="Search stickers"]');
+      for (const input of inputs) {
+        let popup = input.parentElement;
+        while (popup && popup !== document.body &&
+               !(getComputedStyle(popup).position === "absolute" &&
+                 popup.offsetWidth < innerWidth - 1)) {
+          popup = popup.parentElement;
+        }
+        if (!popup || popup === document.body) continue;
+        seen.add(popup);
+        const scale = Math.min(1, Math.max(0.5,
+          (innerWidth - contentLeft - 16) / popup.offsetWidth));
+        const base = popup.offsetParent?.getBoundingClientRect().left || 0;
+        const margin = parseFloat(getComputedStyle(popup).marginLeft) || 0;
+        popup.setAttribute("data-whara-picker", "");
+        popup.style.setProperty("left", (contentLeft + 8 - base - margin) + "px", "important");
+        popup.style.setProperty("right", "auto", "important");
+        popup.style.setProperty("transform", `scale(${scale})`, "important");
+      }
+    }
+    for (const popup of document.querySelectorAll("[data-whara-picker]")) {
+      if (seen.has(popup)) continue;
+      popup.removeAttribute("data-whara-picker");
+      for (const prop of ["left", "right", "transform"]) popup.style.removeProperty(prop);
+    }
   }
 
   function compactLayout() {
@@ -602,8 +815,9 @@
     root.classList.add("whara-compact");
     const showChat = Boolean(main) && !state.showList;
     const activePane = showChat ? main : side;
-    root.style.setProperty("--whara-content-left",
-      Math.max(0, Math.round(activePane.getBoundingClientRect().left)) + "px");
+    const contentLeft = Math.max(0, Math.round(activePane.getBoundingClientRect().left));
+    root.style.setProperty("--whara-content-left", contentLeft + "px");
+    placeEditorPickers(contentLeft);
     root.classList.toggle("whara-compact-chat", showChat);
     root.classList.toggle("whara-compact-list", !showChat);
     if (!showChat) {
@@ -618,6 +832,7 @@
       backButton.addEventListener("click", () => {
         state.showList = true;
         closeMenu();
+        closeActiveChat();
         sync();
       });
     }
