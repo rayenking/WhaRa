@@ -8,6 +8,7 @@ mod hotkeys;
 mod notify;
 mod refresh;
 mod release;
+mod rynamic;
 mod shell;
 mod startup;
 mod tray;
@@ -51,6 +52,10 @@ pub fn launch() {
             updates::updater_later,
             updates::updater_install,
             notify::push_notice,
+            notify::retract_notice,
+            rynamic::report_call,
+            rynamic::rynamic_result,
+            rynamic::rynamic_status,
         ])
         .build(tauri::generate_context!())
         .expect("cannot start WhaRa")
@@ -70,6 +75,7 @@ fn prepare(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(all(debug_assertions, target_os = "macos"))]
     dev_bridge::start(&handle)?;
     tray::register_tray(&handle)?;
+    notify::bootstrap(&handle);
     bridge::push_stored_state(&handle);
 
     refresh::bootstrap(&handle)?;

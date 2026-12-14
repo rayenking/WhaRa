@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "presets": [
+    {
+      "id": "original",
+      "name": "Original WhatsApp",
+      "description": "UI asli WhatsApp, tanpa perubahan warna.",
+      "emoji": "💬",
+      "wallpaper": "none",
+      "colors": {
+        "accent": "#25d366",
+        "sidebar": "#161717",
+        "header": "#161717",
+        "chatList": "#161717",
+        "chatBackground": "#0a0a0a",
+        "composer": "#1d1f1f",
+        "incomingBubble": "#202c33",
+        "outgoingBubble": "#044890",
+        "text": "#fafafa",
+        "mutedText": "#aebac1",
+        "icon": "#aebac1",
+        "border": "#3a4449",
+        "stickerFrame": "#33454b"
+      }
+    },
+    {
+      "id": "sakura",
+      "name": "Sakura Bloom",
+      "description": "Pink lembut, kelopak sakura, dan bubble pastel.",
+      "emoji": "🌸",
+      "wallpaper": "petals",
+      "colors": {
+        "accent": "#df6c9e",
+        "sidebar": "#30242f",
+        "header": "#392837",
+        "chatList": "#322633",
+        "chatBackground": "#241e2c",
+        "composer": "#402d3d",
+        "incomingBubble": "#4f3b51",
+        "outgoingBubble": "#a54778",
+        "text": "#fff2f8",
+        "mutedText": "#dec5d4",
+        "icon": "#f5b7d2",
+        "border": "#77556b",
+        "stickerFrame": "#c884a8"
+      }
+    },
+    {
+      "id": "anime-night",
+      "name": "Anime Night",
+      "description": "Langit biru malam dengan aksen violet dan bintang.",
+      "emoji": "🌌",
+      "wallpaper": "stars",
+      "colors": {
+        "accent": "#9f9bff",
+        "sidebar": "#16172d",
+        "header": "#1b2141",
+        "chatList": "#191b36",
+        "chatBackground": "#10162f",
+        "composer": "#242c52",
+        "incomingBubble": "#283357",
+        "outgoingBubble": "#6158b8",
+        "text": "#f4f3ff",
+        "mutedText": "#bdc7ec",
+        "icon": "#b2c2ff",
+        "border": "#454b79",
+        "stickerFrame": "#626b9a"
+      }
+    },
+    {
+      "id": "cyber-neon",
+      "name": "Cyber Neon",
+      "description": "Dark cyberpunk, teal elektrik dan violet.",
+      "emoji": "⚡",
+      "wallpaper": "grid",
+      "colors": {
+        "accent": "#34efda",
+        "sidebar": "#101721",
+        "header": "#172333",
+        "chatList": "#141e2b",
+        "chatBackground": "#0c1421",
+        "composer": "#1c2b3c",
+        "incomingBubble": "#203647",
+        "outgoingBubble": "#174f60",
+        "text": "#e7fff9",
+        "mutedText": "#9fcac5",
+        "icon": "#5af2dc",
+        "border": "#34716f",
+        "stickerFrame": "#30b5a7"
+      }
+    },
+    {
+      "id": "matcha",
+      "name": "Matcha Garden",
+      "description": "Hijau earthy, hangat dan tenang.",
+      "emoji": "🍵",
+      "wallpaper": "soft",
+      "colors": {
+        "accent": "#8fbb91",
+        "sidebar": "#1f2b27",
+        "header": "#2d3b33",
+        "chatList": "#26352d",
+        "chatBackground": "#1e2f29",
+        "composer": "#32483c",
+        "incomingBubble": "#3c5143",
+        "outgoingBubble": "#557d64",
+        "text": "#f1f8e9",
+        "mutedText": "#bdcdb8",
+        "icon": "#b4d6ae",
+        "border": "#53725b",
+        "stickerFrame": "#779e78"
+      }
+    },
+    {
+      "id": "peach",
+      "name": "Peach Dream",
+      "description": "Peach dan lilac lembut dengan nuansa senja.",
+      "emoji": "🍑",
+      "wallpaper": "soft",
+      "colors": {
+        "accent": "#f5a88f",
+        "sidebar": "#302932",
+        "header": "#42303e",
+        "chatList": "#372b39",
+        "chatBackground": "#302637",
+        "composer": "#493645",
+        "incomingBubble": "#5b4153",
+        "outgoingBubble": "#a76478",
+        "text": "#fff1ec",
+        "mutedText": "#dbc1c9",
+        "icon": "#f7c1ad",
+        "border": "#805968",
+        "stickerFrame": "#dd9e9e"
+      }
+    }
+  ]
+}

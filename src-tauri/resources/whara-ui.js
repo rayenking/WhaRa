@@ -46,6 +46,19 @@
     html.whara-compact-chat #app [data-whara-pane="side"] {
       display: none !important;
     }
+    /* In compact list mode, returning from an open conversation must not
+       leave a bright green outline/active card behind. This is purely
+       presentational: keep WhatsApp's native selection and chat state so
+       keyboard navigation and reopening the chat still work. */
+    html.whara-compact-list #app #pane-side [aria-selected="true"]
+      > [data-testid="cell-frame-container"]:not(:focus-within) {
+      outline: none !important;
+      background-color: var(--whara-th-list, var(--background-default, #161717)) !important;
+    }
+    html.whara-compact-list #app #pane-side [aria-selected="true"]
+      > [data-testid="cell-frame-container"]:focus-within {
+      outline: 2px solid var(--whara-th-accent, #25d366) !important;
+    }
     html.whara-compact-list #app [data-whara-pane="main"] {
       display: none !important;
     }
@@ -310,6 +323,25 @@
     html.whara-compact-chat #app [data-testid="drawer-middle"] {
       border-inline: 0 !important;
       box-shadow: none !important;
+    }
+    /* The Profile drawer (and its business-profile editor) assumes a wide
+       desktop column: the drawer has min-width 440px and the editor body is
+       width 440px + 100px padding on each side, so in a compact window the
+       form is clipped on the right. Let them shrink to the window instead. */
+    html.whara-compact #app [data-testid="profile-drawer"] {
+      min-width: 0 !important;
+      max-width: 100% !important;
+    }
+    html.whara-compact #app #profile-drawer-body > div {
+      min-width: 0 !important;
+      flex: 1 1 auto !important;
+      width: auto !important;
+    }
+    html.whara-compact #app #profile-drawer-body > div > div {
+      min-width: 0 !important;
+      width: auto !important;
+      padding-inline: 16px !important;
+      box-sizing: border-box !important;
     }
     /* Native contact/group info lives in drawer-right, but its parent retains
        the desktop 748px coordinate system. Overlay it over the chat content
@@ -597,13 +629,13 @@
   function profileDrawer() {
     const root = document.documentElement;
     const right = document.querySelector('#app [data-testid="drawer-right"]');
-    // Contact info has a Close button, but Media / Links / Docs replaces
-    // that content with a nested gallery drawer whose control is Back.
-    // Detect both without depending on measured width (our CSS changes it).
-    const infoPanel = !!right?.querySelector('button[aria-label="Close"]');
-    const galleryPanel = !!right?.querySelector('[data-testid="media-gallery-drawer"]');
+    // drawer-right is empty while closed. Any content there (Contact/Group
+    // info with Close, or sub-pages with only Back such as Members opened
+    // from "Group members have changed · View", Media/Links/Docs, etc.)
+    // must overlay the chat; otherwise it renders as a clipped desktop
+    // split column. Do not depend on measured width (our CSS changes it).
     const open = root.classList.contains("whara-compact-chat") &&
-      (infoPanel || galleryPanel);
+      !!right?.querySelector("[data-testid], header, button");
     root.classList.toggle("whara-compact-info", open);
     // Otherwise our fixed Back-to-chats button overlaps native Close/Back.
     if (open) {

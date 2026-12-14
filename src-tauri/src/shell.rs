@@ -55,6 +55,80 @@ fn popup_backend_choice(value: Option<&str>) -> &'static str {
     }
 }
 
+/// A Wry native popup (NewWindowResponse::Allow) inherits its opener's
+/// WKWebViewConfiguration and opener relationship, but Wry 0.57.2 does not
+/// assign a WKUIDelegate on that new webview. In particular, WebKit uses that
+/// delegate for microphone/camera permission requests, so WhatsApp may wait
+/// forever for the transferred call to gain media permission.
+///
+/// Preserve WebKit's original opener semantics; just reuse the already
+/// installed, trusted main-WhaRa WKUIDelegate. Never grant permissions from
+/// JavaScript, and never touch unrelated native windows.
+#[cfg(target_os = "macos")]
+fn attach_native_popup_ui_delegate(app: AppHandle) {
+    std::thread::spawn(move || {
+        use std::time::Duration;
+        for delay in [25, 175, 500] {
+            std::thread::sleep(Duration::from_millis(delay));
+            let Some(main) = app.get_webview_window(CHAT) else {
+                return;
+            };
+            if let Err(error) = main.with_webview(|native| {
+                use objc2::MainThreadMarker;
+                use objc2_app_kit::NSApplication;
+                use objc2_web_kit::WKWebView;
+
+                let Some(mtm) = MainThreadMarker::new() else {
+                    return;
+                };
+                let cocoa_app = NSApplication::sharedApplication(mtm);
+
+                // SAFETY: with_webview provides the live opener's WKWebView
+                // on the macOS UI thread; all ObjC delegate work is local.
+                unsafe {
+                    let parent: &WKWebView = &*native.inner().cast();
+                    let Some(delegate) = parent.UIDelegate() else {
+                        return;
+                    };
+                    for window in cocoa_app.windows().iter() {
+                        // The Wry native popup directly installs WKWebView as
+                        // the NSWindow content view. Tauri-owned webviews use
+                        // separate window plumbing and already have delegates.
+                        let Some(content) = window.contentView() else {
+                            continue;
+                        };
+                        let Some(child) = content.downcast_ref::<WKWebView>() else {
+                            continue;
+                        };
+                        if std::ptr::eq(parent, child) || child.UIDelegate().is_some() {
+                            continue;
+                        }
+                        // Never borrow a delegate for a popup from another
+                        // site. about:blank inherits WhatsApp's origin during
+                        // window.open, so it is intentionally allowed here.
+                        let is_whatsapp = child.URL().is_none_or(|url| {
+                            let Some(text) = url.absoluteString() else {
+                                return false;
+                            };
+                            tauri::Url::parse(&text.to_string())
+                                .is_ok_and(|url| whatsapp_popup_url(&url))
+                        });
+                        if is_whatsapp {
+                            child.setUIDelegate(Some(&delegate));
+                            eprintln!(
+                                "[whara] attached microphone/camera UI handler to related popup"
+                            );
+                        }
+                    }
+                }
+            }) {
+                eprintln!("[whara] popup UI delegate setup failed: {error}");
+                return;
+            }
+        }
+    });
+}
+
 /// WhatsApp Web gates login on a recent engine and rejects the bare WKWebView
 /// user agent. The engine really is Safari, so the panel advertises the Safari
 /// release that ships with the running macOS.
@@ -109,16 +183,83 @@ fn injected_js() -> String {
         "/resources/whara-ui.js"
     ))
     .expect("failed to read injected WhaRa UI");
-    format!("{base}\n{ui}")
+    let catalog =
+        std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../prefs/themes.json"))
+            .expect("missing theme presets");
+    let theme = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/resources/whara-theme.js"
+    ))
+    .expect("missing theme engine");
+    format!("{base}\n{ui}\nglobalThis.__wharaThemePresets = {catalog};\n{theme}")
 }
 
 #[cfg(all(target_os = "macos", not(debug_assertions)))]
 fn injected_js() -> String {
     format!(
-        "{}\n{}",
+        "{}\n{}\nglobalThis.__wharaThemePresets = {};\n{}",
         include_str!("../resources/whara-inject.js"),
         include_str!("../resources/whara-ui.js"),
+        include_str!("../../prefs/themes.json"),
+        include_str!("../resources/whara-theme.js"),
     )
+}
+
+/// WebKit suspends a web view whose window is hidden, occluded or on another
+/// Space. During a call that stalls WhatsApp's call UI, so Accept/Decline from
+/// Rynamic only took effect once the user switched to WhaRa's Space. While a
+/// call is ringing or ongoing the chat view (and the call popups created from
+/// it, which share its WKPreferences) keep running; afterwards the original
+/// policy returns, so an idle WhaRa still saves energy. macOS 14+ only.
+pub fn keep_running_for_call(app: &AppHandle, active: bool) {
+    #[cfg(target_os = "macos")]
+    {
+        use std::sync::Mutex;
+        // The policy before the first call, restored when calls end.
+        static SAVED: Mutex<Option<isize>> = Mutex::new(None);
+        let Some(main) = app.get_webview_window(CHAT) else {
+            return;
+        };
+        let result = main.with_webview(move |native| {
+            use objc2::runtime::AnyObject;
+            use objc2::sel;
+            use objc2_web_kit::{WKInactiveSchedulingPolicy, WKWebView};
+            // SAFETY: with_webview runs on the main thread with the live
+            // WKWebView; the selector is checked before use (macOS 14+).
+            unsafe {
+                let view: &WKWebView = &*native.inner().cast();
+                let prefs = view.configuration().preferences();
+                let object: &AnyObject = &prefs;
+                if !object
+                    .class()
+                    .responds_to(sel!(setInactiveSchedulingPolicy:))
+                {
+                    return;
+                }
+                let Ok(mut saved) = SAVED.lock() else {
+                    return;
+                };
+                if active {
+                    if saved.is_none() {
+                        *saved = Some(prefs.inactiveSchedulingPolicy().0);
+                    }
+                    prefs.setInactiveSchedulingPolicy(WKInactiveSchedulingPolicy::None);
+                } else if let Some(previous) = saved.take() {
+                    prefs.setInactiveSchedulingPolicy(WKInactiveSchedulingPolicy(previous));
+                }
+            }
+        });
+        if let Err(error) = result {
+            eprintln!("[whara] could not change call scheduling: {error}");
+        } else {
+            eprintln!(
+                "[whara] background scheduling for call: {}",
+                if active { "running" } else { "default" }
+            );
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (app, active);
 }
 
 /// Create (or return) the main WhatsApp panel.
@@ -136,6 +277,10 @@ pub fn mount_chat(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         // on this Mac. Single-pane WhatsApp navigation activates below 800 px.
         .min_inner_size(470.0, 740.0)
         .center()
+        // A chat app must keep receiving messages and calls while its window
+        // is hidden; WebKit's default suspends hidden views entirely. Throttle
+        // (like a Safari background tab); calls lift it to full speed.
+        .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Throttle)
         .initialization_script(injected_js());
 
     // WhatsApp Web gates login on a recent engine and rejects the bare WKWebView
@@ -176,6 +321,12 @@ pub fn mount_chat(app: &AppHandle) -> tauri::Result<WebviewWindow> {
                     .target_configuration
                     .setApplicationNameForUserAgent(Some(&NSString::from_str(&suffix)));
             }
+            // Wry's native NSWindow path constructs a WKWebView without a
+            // WKUIDelegate. The opener does have one, which handles media
+            // capture permissions; attach that handler to the newly opened
+            // native view on the next main-loop iterations.
+            #[cfg(target_os = "macos")]
+            attach_native_popup_ui_delegate(popup_app.clone());
             eprintln!("[whara] opening related WhatsApp popup via native WebKit");
             return NewWindowResponse::Allow;
         }
@@ -273,7 +424,8 @@ pub fn open_preferences(app: &AppHandle) {
 
     WebviewWindowBuilder::new(app, PREFS, WebviewUrl::App("index.html".into()))
         .title("WhaRa Preferences")
-        .inner_size(520.0, 620.0)
+        .inner_size(570.0, 780.0)
+        .min_inner_size(510.0, 600.0)
         .center()
         .build()
         .ok();

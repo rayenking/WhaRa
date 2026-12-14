@@ -128,14 +128,28 @@ fn process(app: &AppHandle, request: Request) -> Value {
             "transport":"private Unix socket",
             "window":crate::shell::CHAT
         }),
-        "eval" | "exec" => {
+        "open-prefs" => {
+            let handle = app.clone();
+            match app.run_on_main_thread(move || {
+                crate::shell::open_preferences(&handle);
+            }) {
+                Ok(()) => json!({"ok":true,"opening":"prefs"}),
+                Err(err) => json!({"ok":false,"error":err.to_string()}),
+            }
+        }
+        "eval" | "exec" | "prefs-eval" | "prefs-exec" => {
             let Some(code) = request.code else {
                 return json!({"ok":false,"error":"missing JavaScript code"});
             };
             if code.len() > MAX_REQUEST_BYTES as usize {
                 return json!({"ok":false,"error":"JavaScript exceeds size limit"});
             }
-            match evaluate(app, &code, request.op == "exec") {
+            let label = if request.op.starts_with("prefs-") {
+                crate::shell::PREFS
+            } else {
+                crate::shell::CHAT
+            };
+            match evaluate(app, &code, request.op.ends_with("exec"), label) {
                 Ok(value) => value,
                 Err(error) => json!({"ok":false,"error":error}),
             }
@@ -185,13 +199,22 @@ fn wrap_script(code: &str, statements: bool) -> String {
     )
 }
 
-fn evaluate(app: &AppHandle, code: &str, statements: bool) -> Result<Value, String> {
+fn evaluate(app: &AppHandle, code: &str, statements: bool, label: &str) -> Result<Value, String> {
     let panel = app
-        .get_webview_window(crate::shell::CHAT)
-        .ok_or("chat window is not running")?;
+        .get_webview_window(label)
+        .ok_or("target window is not running")?;
     let url = panel.url().map_err(|err| err.to_string())?;
-    if url.scheme() != "https" || !url.host_str().is_some_and(trusted_whatsapp_host) {
-        return Err("refusing to evaluate outside https://web.whatsapp.com".into());
+    let trusted = if label == crate::shell::CHAT {
+        url.scheme() == "https" && url.host_str().is_some_and(trusted_whatsapp_host)
+    } else {
+        matches!(url.path(), "" | "/" | "/index.html")
+            && ((url.scheme() == "tauri" && url.host_str() == Some("localhost"))
+                || (url.scheme() == "http" && url.host_str() == Some("tauri.localhost")))
+    };
+    if !trusted {
+        return Err(format!(
+            "refusing evaluation on unexpected window/origin: {label}, {url}"
+        ));
     }
 
     let javascript = wrap_script(code, statements);

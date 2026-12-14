@@ -57,6 +57,7 @@ pub fn store_config(app: AppHandle, patch: Value) -> Result<Preferences, String>
 #[tauri::command]
 pub fn report_unread(app: AppHandle, total: u32) {
     tray::display_unread(&app, total);
+    crate::rynamic::send(&serde_json::json!({"type": "unread", "count": total}));
 }
 
 #[tauri::command]
@@ -107,6 +108,12 @@ pub fn open_release(url: String) -> Result<(), String> {
 pub fn push_live_state(app: &AppHandle, prefs: &Preferences) {
     shell::set_interface_zoom(app, prefs.zoom);
     shell::set_privacy_blur(app, prefs.privacy_blur);
+    crate::rynamic::sync(app, prefs.wants_rynamic());
+    // Serialize a strictly validated cosmetic theme object. Never pass raw
+    // user-provided CSS or JavaScript to the WhatsApp Web origin.
+    if let Ok(theme) = serde_json::to_string(&prefs.theme) {
+        shell::run_script(app, &format!("globalThis.__wharaTheme?.apply({theme});"));
+    }
 
     if let Some(panel) = app.get_webview_window(shell::PREFS) {
         panel.emit("preferences-updated", prefs.clone()).ok();

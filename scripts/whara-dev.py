@@ -105,8 +105,14 @@ def main() -> int:
     parser.add_argument("--socket", type=Path, default=SOCKET, help="Alternate bridge socket")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("status", help="Test the local debug bridge")
+    sub.add_parser("open-prefs", help="Open WhaRa Preferences without mouse automation")
+    prefs_eval = sub.add_parser("prefs-eval", help="Evaluate JS inside local Preferences")
+    prefs_eval.add_argument("javascript")
+    prefs_run = sub.add_parser("prefs-run", help="Run a JS file inside local Preferences")
+    prefs_run.add_argument("path", type=Path)
     sub.add_parser("inspect", help="Privacy-safe DOM and layout geometry")
     sub.add_parser("reload-ui", help="Hot-reload src-tauri/resources/whara-ui.js")
+    sub.add_parser("reload-theme", help="Hot-reload theme engine and catalog without reloading chats")
     sub.add_parser("clear-css", help="Remove preview CSS without restarting")
     eval_cmd = sub.add_parser("eval", help="Evaluate synchronous JavaScript")
     eval_cmd.add_argument("javascript")
@@ -124,6 +130,12 @@ def main() -> int:
     try:
         if args.command == "status":
             result = send({"op": "ping"}, args.socket)
+        elif args.command == "open-prefs":
+            result = send({"op": "open-prefs"}, args.socket)
+        elif args.command == "prefs-eval":
+            result = send({"op": "prefs-eval", "code": args.javascript}, args.socket)
+        elif args.command == "prefs-run":
+            result = send({"op": "prefs-exec", "code": args.path.read_text(encoding="utf-8")}, args.socket)
         elif args.command == "inspect":
             result = js_eval(SAFE_INSPECT, args.socket)
         elif args.command == "eval":
@@ -134,6 +146,21 @@ def main() -> int:
             script = (ROOT / "src-tauri/resources/whara-ui.js").read_text()
             # Do not reload the whole WhatsApp page or disturb its session.
             code = "globalThis.__wharaUi?.destroy?.();\n" + script + "\nreturn !!globalThis.__wharaUi;"
+            result = js_exec(code, args.socket)
+        elif args.command == "reload-theme":
+            catalog = (ROOT / "prefs/themes.json").read_text(encoding="utf-8")
+            script = (ROOT / "src-tauri/resources/whara-theme.js").read_text(encoding="utf-8")
+            # Preserve the user-selected theme while changing the styling code.
+            code = (
+                "const previous = globalThis.__wharaTheme?.inspect();\n"
+                "globalThis.__wharaTheme?.destroy?.();\n"
+                f"globalThis.__wharaThemePresets = {catalog};\n"
+                + script +
+                "\nconst config = globalThis.__TAURI__?.core?.invoke;\n"
+                "if (config) config('read_config').then(prefs => {"
+                " if (prefs?.theme) globalThis.__wharaTheme?.apply(prefs.theme); });\n"
+                "return {reloaded:!!globalThis.__wharaTheme, previous};"
+            )
             result = js_exec(code, args.socket)
         elif args.command == "css":
             css = args.path.read_text(encoding="utf-8")

@@ -24,6 +24,10 @@ const COMMANDS: &[&str] = &[
     "updater_later",
     "updater_install",
     "push_notice",
+    "retract_notice",
+    "report_call",
+    "rynamic_result",
+    "rynamic_status",
 ];
 
 fn main() {

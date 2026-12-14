@@ -18,6 +18,9 @@
     "allow-flip-blur",
     "allow-apply-zoom",
     "allow-push-notice",
+    "allow-retract-notice",
+    "allow-rynamic-result",
+    "allow-report-call",
     "notification:default"
   ]
 }

@@ -11,6 +11,7 @@
     "allow-check-update",
     "allow-open-release",
     "allow-updater-check-now",
-    "allow-updater-state"
+    "allow-updater-state",
+    "allow-rynamic-status"
   ]
 }

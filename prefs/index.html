@@ -183,12 +183,123 @@
         background: var(--brand);
         border-radius: 999px;
       }
+      .theme-section { padding: 16px 0 18px; }
+      .theme-section h2 {
+        margin: 0 0 4px;
+        font-size: 14px;
+        font-weight: 650;
+      }
+      .theme-section p {
+        margin: 0 0 13px;
+        color: var(--faint);
+        font-size: 11.5px;
+      }
+      .theme-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+      }
+      .theme-preset {
+        display: flex;
+        flex-direction: column;
+        text-align: start;
+        padding: 0;
+        min-width: 0;
+        border: 1px solid var(--edge);
+        background: var(--panel);
+        border-radius: 12px;
+        overflow: hidden;
+        cursor: pointer;
+      }
+      .theme-preset[aria-pressed="true"] {
+        border-color: var(--brand);
+        outline: 1px solid var(--brand);
+      }
+      .theme-preview {
+        height: 68px;
+        width: 100%;
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        padding: 9px;
+        align-items: end;
+        gap: 6px;
+      }
+      .theme-preview::before, .theme-preview::after {
+        content: "";
+        height: 15px;
+        border-radius: 11px;
+        display: block;
+        flex: 1;
+      }
+      .theme-preview::before { background: var(--preview-in); margin-bottom: 17px; }
+      .theme-preview::after { background: var(--preview-out); }
+      .theme-preset .meta {
+        padding: 8px 10px 10px;
+        font-size: 11.5px;
+        line-height: 1.25;
+        font-weight: 600;
+      }
+      .theme-preset .meta small {
+        display: block;
+        color: var(--faint);
+        font-weight: 400;
+        font-size: 10px;
+        padding-top: 3px;
+      }
+      .theme-controls {
+        border-top: 1px solid var(--edge);
+        margin-top: 15px;
+        padding-top: 10px;
+      }
+      .theme-controls .setting { padding: 10px 0; }
+      .setting select,
+      .theme-controls select {
+        color: var(--ink);
+        background: var(--panel);
+        border: 1px solid var(--edge);
+        border-radius: 7px;
+        font: inherit;
+        padding: 6px;
+        max-width: 150px;
+      }
+      .theme-colors {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 9px;
+        padding: 10px 0 13px;
+      }
+      .theme-color {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-width: 0;
+        border: 1px solid var(--edge);
+        padding: 6px 8px;
+        border-radius: 9px;
+        font-size: 11.5px;
+        gap: 8px;
+      }
+      .theme-color input[type="color"] {
+        flex: 0 0 32px;
+        padding: 0;
+        width: 32px;
+        height: 28px;
+        border: none;
+        border-radius: 7px;
+        cursor: pointer;
+        background: transparent;
+      }
+      .theme-actions { display: flex; gap: 8px; justify-content: flex-end; }
+      .theme-actions button { font-size: 11.5px; }
+      #themeHint { margin: 10px 0 0; min-height: 17px; }
     </style>
   </head>
   <body>
     <header>
       <h1>WhaRa</h1>
-      <p>WhatsApp Web as a native macOS client.</p>    </header>
+      <p>WhatsApp Web as a native macOS client.</p>
+    </header>
 
     <div class="card">
       <label class="setting">
@@ -228,6 +339,17 @@
 
       <label class="setting">
         <span>
+          <strong>Notifications</strong>
+          <small id="notificationTargetHint">macOS banners, or the Rynamic island on this Mac</small>
+        </span>
+        <select id="notificationTarget">
+          <option value="system">macOS</option>
+          <option value="rynamic">Rynamic</option>
+        </select>
+      </label>
+
+      <label class="setting">
+        <span>
           <strong>Keep running when closed</strong>
           <small>Stay in the menu bar instead of quitting</small>
         </span>
@@ -241,6 +363,53 @@
         </span>
         <input id="launchAtLogin" type="checkbox" />
       </label>
+    </div>
+
+    <div class="card">
+      <section class="theme-section" aria-labelledby="themeHeading">
+        <h2 id="themeHeading">Appearance & Themes</h2>
+        <p>Customize your WhatsApp look. Original always restores its native style.</p>
+        <div class="theme-grid" id="themePresets" role="group" aria-label="Theme presets"></div>
+        <div class="theme-controls">
+          <label class="setting">
+            <span><strong>Bubble roundness</strong><small>Chat bubble corners</small></span>
+            <input id="bubbleRadius" type="range" min="4" max="28" step="1" />
+            <span id="radiusReadout" class="readout">12 px</span>
+          </label>
+          <label class="setting">
+            <span><strong>Text size</strong><small>Messages and typing area</small></span>
+            <input id="fontScale" type="range" min="90" max="120" step="5" />
+            <span id="fontReadout" class="readout">100%</span>
+          </label>
+          <label class="setting">
+            <span><strong>Icon treatment</strong><small>Keep original WhatsApp actions</small></span>
+            <select id="iconStyle">
+              <option value="original">Original</option>
+              <option value="soft">Soft shapes</option>
+              <option value="glow">Neon glow</option>
+            </select>
+          </label>
+          <label class="setting">
+            <span><strong>Chat wallpaper</strong><small>CSS-only pattern, no external downloads</small></span>
+            <select id="wallpaper">
+              <option value="preset">Theme default</option>
+              <option value="none">Plain</option>
+              <option value="soft">Soft gradient</option>
+              <option value="petals">Petals</option>
+              <option value="stars">Starry sky</option>
+              <option value="grid">Cyber grid</option>
+            </select>
+          </label>
+          <h2 style="margin-top:12px">Colors</h2>
+          <p>Fine-tune the selected preset. Changes appear instantly.</p>
+          <div id="themeColors" class="theme-colors"></div>
+          <div class="theme-actions">
+            <button id="resetColors" type="button">Reset colors</button>
+            <button id="resetTheme" type="button">Restore Original</button>
+          </div>
+          <p id="themeHint" role="status"></p>
+        </div>
+      </section>
     </div>
 
     <div class="card">
@@ -263,6 +432,7 @@
       const talk = (name, payload) => globalThis.__TAURI__.core.invoke(name, payload);
 
       const lookup = (id) => document.getElementById(id);
+      let catalog = [];
       let model = null;
       let pending = 0;
       let flash = 0;
@@ -275,6 +445,9 @@
         lookup("trayCounter").checked = Boolean(model.trayCounter);
         lookup("keepRunningOnClose").checked = Boolean(model.keepRunningOnClose);
         lookup("launchAtLogin").checked = Boolean(model.launchAtLogin);
+        lookup("notificationTarget").value = model.notificationTarget || "system";
+        paintTheme();
+        refreshRynamic();
       };
 
       const confirm = () => {
@@ -283,15 +456,39 @@
         flash = setTimeout(() => lookup("stamp").classList.remove("lit"), 850);
       };
 
+      // Edits are merged while debounced so two quick changes to different
+      // settings both reach disk. `edits` counts local changes; a store
+      // result or broadcast only replaces the model when no newer local
+      // edit exists, so a dragged slider or color picker never jumps back.
+      let queued = {};
+      let edits = 0;
+      let inflight = 0;
       const commit = (changes) => {
         Object.assign(model, changes);
+        Object.assign(queued, changes);
+        const edit = ++edits;
         clearTimeout(pending);
         pending = setTimeout(async () => {
-          model = await talk("store_config", { patch: changes });
-          paint();
-          confirm();
+          const patch = queued;
+          queued = {};
+          inflight += 1;
+          try {
+            const saved = await talk("store_config", { patch });
+            inflight -= 1;
+            if (edit !== edits) return;
+            model = saved;
+            paint();
+            confirm();
+          } catch (error) {
+            inflight -= 1;
+            console.error("WhaRa could not save preferences", error);
+            if (edit !== edits) return;
+            model = await talk("read_config");
+            paint();
+          }
         }, 130);
       };
+      const editing = () => inflight > 0 || Object.keys(queued).length > 0;
 
       lookup("zoom").addEventListener("input", (event) => {
         const zoom = Number(event.target.value);
@@ -314,11 +511,163 @@
       lookup("launchAtLogin").addEventListener("change", (event) =>
         commit({ launchAtLogin: event.target.checked }),
       );
+      lookup("notificationTarget").addEventListener("change", (event) => {
+        commit({ notificationTarget: event.target.value });
+        setTimeout(refreshRynamic, 400);
+      });
+
+      // Shows whether the Rynamic island is reachable while it is selected.
+      async function refreshRynamic() {
+        const hint = lookup("notificationTargetHint");
+        if (!model || model.notificationTarget !== "rynamic") {
+          hint.textContent = "macOS banners, or the Rynamic island on this Mac";
+          return;
+        }
+        try {
+          const status = await talk("rynamic_status");
+          hint.textContent = status?.connected
+            ? "Sending to Rynamic"
+            : "Rynamic is not running · using macOS banners for now";
+        } catch {
+          hint.textContent = "Rynamic status unavailable";
+        }
+      }
+      setInterval(() => { if (model?.notificationTarget === "rynamic") refreshRynamic(); }, 3000);
 
       globalThis.__TAURI__.event.listen("preferences-updated", (event) => {
+        // Our own save echoes back here; a newer local edit wins until sent.
+        if (editing()) return;
         model = event.payload;
         paint();
       });
+
+      // ---- Theme Studio -----------------------------------------------
+
+      const colorFields = [
+        ["accent", "Accent"], ["sidebar", "Sidebar"], ["header", "Header"],
+        ["chatList", "Chat list"], ["chatBackground", "Chat background"],
+        ["composer", "Typing area"], ["incomingBubble", "Received bubble"],
+        ["outgoingBubble", "Sent bubble"], ["text", "Main text"],
+        ["mutedText", "Secondary text"], ["icon", "Action icons"],
+        ["border", "Borders"], ["stickerFrame", "Sticker frame"],
+      ];
+      const originalTheme = () => ({
+        preset: "original", colors: {}, bubbleRadius: 12,
+        fontScale: 100, iconStyle: "original", wallpaper: "preset",
+      });
+      const currentTheme = () => ({...originalTheme(), ...(model?.theme || {}),
+        colors: {...(model?.theme?.colors || {})}});
+      const presetFor = (id) => catalog.find((item) => item.id === id) || catalog[0];
+
+      function paintTheme() {
+        if (!model) return;
+        const theme = currentTheme();
+        for (const btn of lookup("themePresets").querySelectorAll(".theme-preset")) {
+          btn.setAttribute("aria-pressed", String(btn.dataset.preset === theme.preset));
+        }
+        lookup("bubbleRadius").value = theme.bubbleRadius;
+        lookup("radiusReadout").textContent = theme.bubbleRadius + " px";
+        lookup("fontScale").value = theme.fontScale;
+        lookup("fontReadout").textContent = theme.fontScale + "%";
+        lookup("iconStyle").value = theme.iconStyle;
+        lookup("wallpaper").value = theme.wallpaper;
+        const preset = presetFor(theme.preset);
+        for (const [key] of colorFields) {
+          const picker = lookup("color-" + key);
+          if (picker) picker.value = theme.colors[key] || preset?.colors?.[key] || "#202c33";
+        }
+        lookup("themeHint").textContent = theme.preset === "original" &&
+          !Object.keys(theme.colors).length && theme.bubbleRadius === 12 &&
+          theme.fontScale === 100 && theme.iconStyle === "original" &&
+          theme.wallpaper === "preset"
+            ? "Original WhatsApp look · nothing injected by the theme engine."
+            : "Live preview enabled · " + Object.keys(theme.colors).length +
+              " custom color" + (Object.keys(theme.colors).length === 1 ? "" : "s") + ".";
+      }
+
+      function changeTheme(changes) {
+        if (!model) return;
+        const next = {...currentTheme(), ...changes};
+        if (changes.colors) next.colors = {...changes.colors};
+        commit({theme: next});
+        paintTheme();
+      }
+
+      function buildThemeControls() {
+        if (!catalog.length) return;
+        const grid = lookup("themePresets");
+        grid.replaceChildren();
+        for (const preset of catalog) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "theme-preset";
+          button.dataset.preset = preset.id;
+          button.setAttribute("aria-pressed", "false");
+          button.title = preset.description;
+
+          const preview = document.createElement("span");
+          preview.className = "theme-preview";
+          preview.style.background = "linear-gradient(145deg, " +
+            preset.colors.header + ", " + preset.colors.chatBackground + ")";
+          preview.style.setProperty("--preview-in", preset.colors.incomingBubble);
+          preview.style.setProperty("--preview-out", preset.colors.outgoingBubble);
+          const label = document.createElement("span");
+          label.className = "meta";
+          label.textContent = preset.emoji + " " + preset.name;
+          const subtext = document.createElement("small");
+          subtext.textContent = preset.description;
+          label.append(subtext);
+          button.append(preview, label);
+          button.addEventListener("click", () =>
+            changeTheme({...originalTheme(), preset: preset.id}));
+          grid.append(button);
+        }
+
+        const wrap = lookup("themeColors");
+        wrap.replaceChildren();
+        for (const [key, name] of colorFields) {
+          const label = document.createElement("label");
+          label.className = "theme-color";
+          label.textContent = name;
+          const picker = document.createElement("input");
+          picker.type = "color";
+          picker.id = "color-" + key;
+          picker.setAttribute("aria-label", name + " color");
+          picker.addEventListener("input", (event) => {
+            const theme = currentTheme();
+            changeTheme({colors: {...theme.colors, [key]: event.target.value}});
+          });
+          label.append(picker);
+          wrap.append(label);
+        }
+        paintTheme();
+      }
+
+      lookup("bubbleRadius").addEventListener("input", (event) =>
+        changeTheme({bubbleRadius: Number(event.target.value)}));
+      lookup("fontScale").addEventListener("input", (event) =>
+        changeTheme({fontScale: Number(event.target.value)}));
+      lookup("iconStyle").addEventListener("change", (event) =>
+        changeTheme({iconStyle: event.target.value}));
+      lookup("wallpaper").addEventListener("change", (event) =>
+        changeTheme({wallpaper: event.target.value}));
+      lookup("resetColors").addEventListener("click", () =>
+        changeTheme({colors: {}}));
+      lookup("resetTheme").addEventListener("click", () =>
+        changeTheme(originalTheme()));
+
+      fetch("themes.json")
+        .then((response) => {
+          if (!response.ok) throw new Error("Theme catalog unavailable");
+          return response.json();
+        })
+        .then((data) => {
+          catalog = Array.isArray(data?.presets) ? data.presets : [];
+          buildThemeControls();
+        })
+        .catch((error) => {
+          lookup("themeHint").textContent = "Could not load themes: " + error;
+        });
 
       // ---- updates -------------------------------------------------------
 
